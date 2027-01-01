@@ -126,6 +126,17 @@ test('STOP: 10 segundos para os outros', () => {
   assert.strictEqual(S(m, 'd').fase, 'revisao');
 });
 
+test('com tempo: acaba antes se todos os presentes carregarem Acabei', () => {
+  const m = quatro('pt');
+  const r = comecarRonda(m, { modo: 'min', minutos: 3 });
+  ['a', 'b', 'c'].forEach((p) => m.salas[p].acao({ k: 'pronto', rid: r.rid, sim: true }));
+  m.passar(5000);
+  assert.strictEqual(S(m, 'a').fase, 'ronda');
+  m.salas.d.acao({ k: 'pronto', rid: r.rid, sim: true });
+  m.passar(3000);
+  assert.notStrictEqual(S(m, 'a').fase, 'ronda'); // fechou logo, sem esperar os 3 minutos
+});
+
 test('desligado: acaba quando todos os presentes carregam Acabei; quem sai não prende', () => {
   const m = quatro('de');
   const r = comecarRonda(m, { modo: 'off' });
