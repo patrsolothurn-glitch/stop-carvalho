@@ -76,8 +76,10 @@
         var motivo = null;
         if (!n) motivo = 'vazia';
         else if (n.charAt(0) !== r.letra.toLowerCase()) motivo = 'letra';
-        else if (v && v.res === false) motivo = 'recusada';
-        return { pid: j.id, texto: texto, n: n, motivo: motivo, grupo: n, ord: (v && v.res === false && v.ord) || 0 };
+        // Enquanto se volta a votar, a resposta fica como estava.
+        else if (v && (v.res === false || (v.res === null && v.antes === false))) motivo = 'recusada';
+        return { pid: j.id, texto: texto, n: n, motivo: motivo, grupo: n,
+          ord: (motivo === 'recusada' && (v.res === null ? v.antesOrd : v.ord)) || 0 };
       });
       // "São iguais": junta os grupos das respostas escolhidas.
       var ativas = correcoesAtivas(r, c.id);
@@ -252,11 +254,13 @@
       Object.keys(r.votos).forEach(function (k) {
         var v = r.votos[k];
         chave(v.votos);
+        if (v.final) chave(v.final.votos);
         var partes = k.split('|');
         if (partes[0] === velho) { r.votos[chaveVoto(novo, partes[1])] = v; delete r.votos[k]; }
       });
       (r.corr || []).forEach(function (k) {
         chave(k.votos);
+        if (k.final) chave(k.final.votos);
         if (k.por === velho) k.por = novo;
         k.pids = k.pids.map(function (x) { return x === velho ? novo : x; });
       });
@@ -375,9 +379,12 @@
       case 'contestar':
         if (s.fase !== 'revisao' || !r || a.rid !== r.rid) return false;
         var kc = chaveVoto(a.pid, a.cat);
-        if (r.votos[kc] && r.votos[kc].res === null) return false;
+        var velho = r.votos[kc];
+        if (velho && velho.res === null) return false;
         var v0 = { por: de, votos: {}, res: null };
-        v0.votos[de] = false;
+        if (velho) { v0.antes = velho.res; v0.antesOrd = velho.ord; }
+        // Quem contesta vota contra o que está: "Não vale", ou "Vale" se já estava recusada.
+        v0.votos[de] = !!velho && velho.res === false;
         r.votos[kc] = v0;
         resolverVotos(s);
         return true;
@@ -432,24 +439,34 @@
 
   function podeCorrigir(s) { return s.fase === 'revisao' || s.fase === 'sorteio' || s.fase === 'fim'; }
 
-  // Fecha uma votação só quando todos os presentes votaram igual.
+  // Por maioria dos presentes: fecha quando um lado tem mais de metade ou quando todos votaram.
+  // Empate: fica como estava.
   function resolverVotos(s) {
     var r = rondaAtual(s);
     var p = presentes(s);
     var mudou = false;
     if (!r || !p.length) return false;
-    function fechar(v) {
+    // noEmpate: o resultado que deixa tudo como estava.
+    function fechar(v, noEmpate) {
       if (v.res !== null) return false;
-      var primeiro = v.votos[p[0].id];
-      if (primeiro === undefined || !p.every(function (j) { return v.votos[j.id] === primeiro; })) return false;
-      v.res = primeiro; mudou = true;
+      var votos = {}, sim = 0, nao = 0;
+      p.forEach(function (j) {
+        if (v.votos[j.id] === undefined) return;
+        votos[j.id] = v.votos[j.id];
+        if (v.votos[j.id]) sim++; else nao++;
+      });
+      var maioria = sim * 2 > p.length || nao * 2 > p.length;
+      if (!maioria && sim + nao < p.length) return false;
+      v.final = { votos: votos, sim: sim, nao: nao }; // quem votou o quê, mesmo que depois alguém saia
+      v.res = maioria ? sim > nao : noEmpate;
       s.ord = (s.ord || 0) + 1;
-      v.ord = s.ord;
+      v.ord = maioria ? s.ord : v.antesOrd || s.ord;
+      mudou = true;
       return true;
     }
-    Object.keys(r.votos).forEach(function (k) { fechar(r.votos[k]); });
+    Object.keys(r.votos).forEach(function (k) { fechar(r.votos[k], r.votos[k].antes !== false); });
     (r.corr || []).forEach(function (k) {
-      if (!fechar(k) || k.tipo !== 'desfazer' || !k.res) return;
+      if (!fechar(k, false) || k.tipo !== 'desfazer' || !k.res) return;
       r.corr.forEach(function (o) { if (o.id === k.alvo) o.desfeita = true; });
     });
     return mudou;

@@ -572,8 +572,9 @@
           }, { 'data-vale': vale ? 'sim' : 'nao', 'aria-pressed': String(v.res === vale) });
         }))),
       !sala.solo && v && h('div', { class: 'votos' },
-        h('em', {}, t(v.res === null ? 'faltaAcordo' : v.res ? 'aceite' : 'recusadaTodos')),
+        v.res === null && h('em', {}, t('aVotar')),
         listaVotos(s, v, '👍 ' + t('vale'), '👎 ' + t('naoVale')),
+        v.res !== null && linhaResultado(v, t(v.res ? 'vale' : 'naoVale')),
         v.res === null && h('div', { class: 'fila' },
           botao('👍 ' + t('vale'), 'pequeno verde' + (v.votos[pid] === true ? ' meu' : ''), function () { votar(true); }, { 'data-vale': 'sim' }),
           botao('👎 ' + t('naoVale'), 'pequeno vermelho' + (v.votos[pid] === false ? ' meu' : ''), function () { votar(false); }, { 'data-vale': 'nao' }))),
@@ -592,11 +593,31 @@
       !aEscolher && !aberta && p.corrigida && botao('↺ ' + t('desfazer'), 'pequeno claro desfazer', function () { propor(r, { tipo: 'desfazer', cat: c.id, alvo: p.corrigida }); }));
   }
 
+  // Aberta: os presentes. Fechada: os votos com que fechou ("—" não chegou a votar).
   function listaVotos(s, v, sim, nao) {
-    return L.presentes(s).map(function (q) {
-      var voto = v.votos[q.id];
-      return h('div', {}, q.nome + ': ' + (voto === undefined ? '…' : voto ? sim : nao));
+    var votos = v.res !== null && v.final ? v.final.votos : v.votos;
+    return (v.res === null ? L.presentes(s) : L.ativos(s)).map(function (q) {
+      var voto = votos[q.id];
+      return h('div', {}, q.nome + ': ' + (voto === undefined ? (v.res === null ? '…' : '—') : voto ? sim : nao));
     });
+  }
+  function linhaResultado(v, decidido) {
+    if (!v.final) return null;
+    var empate = v.final.sim === v.final.nao;
+    return h('b', { class: 'veredito' }, t('resultado') + ': ' + (empate ? t('empate') + ' — ' + t('ficaIgual') : decidido) +
+      ' (👍 ' + v.final.sim + ' · 👎 ' + v.final.nao + ')');
+  }
+
+  // A última proposta fechada de uma categoria, com os votos.
+  function caixaResultado(s, r, cat) {
+    var fechadas = (r.corr || []).filter(function (k) { return k.cat === cat && k.final; }).sort(function (a, b) { return b.ord - a.ord; });
+    var k = fechadas[0];
+    if (!k || sala.solo) return null;
+    return h('div', { class: 'resultado', 'data-resultado': k.id },
+      h('small', {}, t('propostaDe') + ' ' + nomeDe(s, k.por)),
+      h('b', {}, textoProposta(s, r, k)),
+      listaVotos(s, k, '👍 ' + t('sim'), '👎 ' + t('nao')),
+      linhaResultado(k, t(k.res ? 'aprovada' : 'rejeitada')));
   }
 
   // "Turkia · Turquia" (ou "Eva: Turkia → 0")
@@ -615,7 +636,7 @@
     return h('div', { class: 'proposta', 'data-proposta': k.id },
       h('small', {}, t('propostaDe') + ' ' + nomeDe(s, k.por)),
       h('b', {}, textoProposta(s, r, k)),
-      h('em', {}, t('faltaAcordo')),
+      h('em', {}, t('aVotar')),
       listaVotos(s, k, '👍 ' + t('sim'), '👎 ' + t('nao')),
       h('div', { class: 'fila' },
         botao('👍 ' + t('sim'), 'pequeno verde' + (k.votos[pid] === true ? ' meu' : ''), function () { votar(true); }, { 'data-sim': 'sim' }),
@@ -629,7 +650,7 @@
     var distintas = validas.some(function (j) { return pontos[j.id][c.id].grupo !== pontos[validas[0].id][c.id].grupo; });
     var aEscolher = escolha && escolha.cat === c.id && !aberta;
     return h('section', { class: 'cartao', 'data-categoria': c.id }, h('h3', {}, nomeCat(c)),
-      aberta && caixaProposta(s, r, aberta),
+      aberta ? caixaProposta(s, r, aberta) : caixaResultado(s, r, c.id),
       !aberta && !aEscolher && L.sugestoes(s, r, c.id).map(function (pids) {
         return h('div', { class: 'sugestao' },
           h('span', {}, t('parecem') + ' ' + pids.map(function (x) { return pontos[x][c.id].texto; }).join(' · ')),

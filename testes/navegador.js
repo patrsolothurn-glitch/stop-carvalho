@@ -166,17 +166,18 @@ async function jogo(browser, lingua, url) {
   await a.waitForFunction(() => document.querySelectorAll('.resposta.p10').length >= 1);
   assert.ok((await celula(a, 0).innerText()).includes('5'));
   assert.ok((await celula(a, 2).innerText()).includes('10'));
-  // Contestar a resposta da Eva: só fecha com todos iguais.
+  // Contestar a resposta da Eva: fecha quando um lado tem mais de metade.
   await celula(b, 2).locator('.contestar').click();
-  for (const p of [a, c, d]) await celula(p, 2).locator(`[data-vale="${p === c ? 'sim' : 'nao'}"]`).click();
-  await a.locator('#proxima[disabled]').waitFor();
+  for (const p of [c, a]) await celula(p, 2).locator(`[data-vale="${p === c ? 'sim' : 'nao'}"]`).click();
+  await a.locator('#proxima[disabled]').waitFor(); // 2 contra 1, de 4
   await foto(a, lingua + '-4-votos');
   await nadaCortado(a, 'votos');
-  await celula(c, 2).locator('[data-vale="nao"]').click();
+  await celula(d, 2).locator('[data-vale="nao"]').click();
   await a.locator('#proxima:not([disabled])').waitFor();
   await d.waitForFunction(() => document.querySelectorAll('.resposta')[2].classList.contains('p0'));
   const tudo = await texto(d);
-  assert.ok(tudo.includes(lingua === 'de' ? 'Von allen abgelehnt' : 'Recusada por todos'));
+  assert.ok(tudo.includes(lingua === 'de' ? 'Ergebnis: Gilt nicht (👍 1 · 👎 3)' : 'Resultado: Não vale (👍 1 · 👎 3)'), 'resultado');
+  assert.ok(tudo.includes(lingua === 'de' ? 'Eva: 👍 Gilt' : 'Eva: 👍 Vale'), 'quem votou o quê');
   if (lingua === 'de') assert.ok(!/Pontos|Respostas|Contestar|Vale\b/.test(tudo), 'sem português no jogo em alemão');
   else assert.ok(!/Punkte|Antworten|Anzweifeln|Gilt/.test(tudo), 'sem alemão no jogo em português');
 
@@ -303,7 +304,8 @@ async function correcoes(browser, url, n, lingua) {
     }
   };
   const totalDaAna = (p) => p.locator('.placar li', { hasText: 'Ana' }).locator('b').innerText();
-  const todosSim = async () => { for (const p of ps) { const s = sec(p).locator('[data-sim="sim"]'); if (p !== b) await s.click(); } };
+  // Quem propôs já conta; só são precisos os votos até passar de metade.
+  const maioriaSim = async () => { for (const p of ps.filter((x) => x !== b).slice(0, Math.floor(n / 2))) await sec(p).locator('[data-sim="sim"]').click(); };
   await espera([10, 10, 10, 10]);
 
   // A app sugere, mas não junta.
@@ -322,14 +324,30 @@ async function correcoes(browser, url, n, lingua) {
   await a.locator('#proxima[disabled]').waitFor();
   await nadaCortado(a, 'proposta');
   await foto(a, `corr-${lingua}-${n}-2-proposta`);
-  await todosSim();
+  await maioriaSim();
   await espera([5, 5, 5, 10]);
   for (const p of ps) assert.strictEqual(await totalDaAna(p), '5');
   await foto(a, `corr-${lingua}-${n}-3-juntas`);
 
   await sec(b).locator('.desfazer').first().click();
-  await todosSim();
+  await maioriaSim();
   await espera([10, 10, 10, 10]);
+
+  // Rejeitada por maioria (3) ou empatada (4): fica como estava e vê-se quem votou.
+  await sec(b).locator('.corrigir').first().click();
+  await sec(b).locator('[data-pontos="0"]').click();
+  for (const p of ps) await sec(p).locator('.proposta').waitFor();
+  const votos = n === 4 ? [[2, 'sim'], [0, 'nao'], [3, 'nao']] : [[0, 'nao'], [2, 'nao']];
+  for (const [i, v] of votos) await sec(ps[i]).locator(`[data-sim="${v}"]`).click();
+  const esperado = lingua === 'de'
+    ? (n === 4 ? 'Ergebnis: Unentschieden — bleibt wie vorher (👍 2 · 👎 2)' : 'Ergebnis: Abgelehnt (👍 1 · 👎 2)')
+    : (n === 4 ? 'Resultado: Empate — fica como estava (👍 2 · 👎 2)' : 'Resultado: Rejeitada (👍 1 · 👎 2)');
+  for (const p of ps) await sec(p).locator('.resultado', { hasText: esperado }).waitFor();
+  assert.ok((await sec(a).locator('.resultado').innerText()).includes('Rui: 👍'));
+  assert.deepStrictEqual(await pontos(a), [10, 10, 10, 10].slice(0, n));
+  await nadaCortado(a, 'resultado');
+  await sec(a).locator('.resultado').scrollIntoViewIfNeeded();
+  await foto(a, `corr-${lingua}-${n}-5-resultado`);
 
   // Corrigir pontos, já depois de "Próxima ronda".
   await a.click('#proxima');
@@ -345,7 +363,7 @@ async function correcoes(browser, url, n, lingua) {
     assert.ok(await sec(p).locator('[data-sim="sim"]').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }), 'votação à vista');
   }
   await foto(a, `corr-${lingua}-${n}-4-sorteio`);
-  await todosSim();
+  await maioriaSim();
   for (const p of ps) await p.waitForFunction(() => [...document.querySelectorAll('.placar li')].some((l) => /Ana/.test(l.textContent) && l.querySelector('b').textContent === '0'));
   // Sai a letra: acabaram as correções.
   await b.locator('#quadrado:not([disabled])').click();
