@@ -549,7 +549,7 @@
     return h('div', { class: 'resposta p' + p.pontos, 'data-voto': chave },
       h('small', {}, nomeJ(j), r.depois[j.id] ? h('em', { class: 'depois' }, ' · ' + t('enviadasDepois')) : null),
       h('b', {}, p.texto || t('semResposta')),
-      h('span', { class: 'pts' }, p.pontos, p.motivo === 'letra' ? ' · ' + t('letraErrada') : p.motivo === 'recusada' ? ' · ' + t('recusada') : ''),
+      h('span', { class: 'pts' }, p.pontos, p.motivo === 'letra' ? ' · ' + t('letraErrada') : p.motivo === 'recusada' ? ' · ' + t('recusada') : p.repetida ? ' · ' + t('repetida') : ''),
       sala.solo && v && h('div', { class: 'votos' },
         h('em', {}, t('decide')),
         h('div', { class: 'fila' }, [true, false].map(function (vale) {

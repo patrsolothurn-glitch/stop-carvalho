@@ -30,3 +30,34 @@ test('pontos: única 10, repetida 5, vazia, letra errada e recusada 0', () => {
   assert.deepStrictEqual([p.a.f.pontos, p.b.f.pontos, p.c.f.pontos, p.d.f.pontos], [5, 5, 0, 10]);
   assert.deepStrictEqual([p.a.t.pontos, p.b.t.pontos, p.c.t.pontos, p.d.t.pontos], [10, 0, 10, 0]);
 });
+
+test('letra repetida: mesma resposta vale metade, resposta nova vale normal', () => {
+  const s = L.novoEstado('1', 'a', 'A', 'pt');
+  s.jog.push({ id: 'b', nome: 'B' });
+  const cats = [{ id: 'f' }, { id: 't' }];
+  const r1 = { rid: '1', letra: 'M', cats, votos: {}, resp: { a: { f: 'Maçã', t: 'Macaco' }, b: { f: 'Manga', t: 'Mosca' } } };
+  const r2 = { rid: '2', letra: 'P', cats, votos: {}, resp: { a: { f: 'Pera', t: 'Pato' }, b: { f: 'Pera', t: 'Pato' } } };
+  const r3 = { rid: '3', letra: 'M', cats, votos: {}, resp: { a: { f: 'maca', t: 'Morcego' }, b: { f: 'Melão', t: 'Mosca' } } };
+  s.rondas = [r1, r2, r3];
+  const p = L.pontosRonda(s, r3);
+  assert.strictEqual(p.a.f.pontos, 5, 'Maçã repetida (sem acento): metade de 10');
+  assert.strictEqual(p.a.f.repetida, true);
+  assert.strictEqual(p.a.t.pontos, 10, 'Morcego é novo');
+  assert.strictEqual(p.a.t.repetida, false);
+  assert.strictEqual(p.b.f.pontos, 10, 'Melão é novo');
+  assert.strictEqual(p.b.t.pontos, 5, 'Mosca igual à da outra vez: metade de 10');
+  // Letra diferente não conta como repetição.
+  assert.strictEqual(L.pontosRonda(s, r2).a.f.pontos, 5, 'Pera igual à do outro jogador (5), sem repetição da letra');
+  assert.strictEqual(L.pontosRonda(s, r1).a.f.repetida, false);
+});
+
+test('letras: todas saem antes de repetir e nunca a mesma duas vezes seguidas', () => {
+  const s = L.novoEstado('1', 'a', 'A', 'pt');
+  s.cfg.letras = ['A', 'B', 'C'];
+  s.usadas = ['A', 'B'];
+  assert.deepStrictEqual(L.letrasLivres(s), ['C']);
+  s.usadas = ['A', 'B', 'C'];
+  assert.deepStrictEqual(L.letrasLivres(s), ['A', 'B'], 'nova volta, sem a última (C)');
+  s.usadas = ['A', 'B', 'C', 'A'];
+  assert.deepStrictEqual(L.letrasLivres(s), ['B', 'C']);
+});
