@@ -23,7 +23,7 @@
       ronda: 'Ronda', letra: 'Letra', stop: 'STOP!', carregouStop: 'carregou STOP!', acabei: 'Acabei', continuar: 'Continuar a escrever',
       prontos: 'Já acabaram', recolher: 'A juntar as respostas…',
       respostas: 'Respostas', contestar: 'Contestar', saoIguais: 'São iguais', parecem: 'Parecem iguais?', ver: 'Escolher', tocaIguais: 'Toca nas respostas que são a mesma.', confirmar: 'Confirmar', corrigir: 'Corrigir pontos', desfazer: 'Desfazer', propostaDe: 'Proposta de', sim: 'Sim', nao: 'Não', retirar: 'Retirar proposta', cada: 'cada', junta: 'juntas', corrigida: 'corrigido', escolhida: 'Escolhida', escolherEsta: 'Escolher esta', verAnterior: 'Corrigir a ronda anterior', fecharAnterior: 'Fechar correções', vale: 'Vale', naoVale: 'Não vale', recusada: 'recusada', repetida: 'igual à outra vez (metade)', letraErrada: 'letra errada',
-      semResposta: '—', aceite: 'Aceite por todos', recusadaTodos: 'Recusada por todos', faltaAcordo: 'Ainda sem acordo',
+      semResposta: '—', aVotar: 'A votar: decide a maioria', resultado: 'Resultado', aprovada: 'Aprovada', rejeitada: 'Rejeitada', ficaIgual: 'fica como estava',
       proxima: 'Próxima ronda', terminar: 'Terminar jogo', confirmarTerminar: 'Terminar o jogo?', votosAbertos: 'Há votações por fechar.',
       pontos: 'Pontos', fim: 'Fim do jogo', vencedor: 'Ganhou', empate: 'Empate', novoJogo: 'Novo jogo'
     },
@@ -49,7 +49,7 @@
       ronda: 'Runde', letra: 'Buchstabe', stop: 'STOP!', carregouStop: 'hat STOP gedrückt!', acabei: 'Fertig', continuar: 'Weiterschreiben',
       prontos: 'Schon fertig', recolher: 'Antworten werden gesammelt…',
       respostas: 'Antworten', contestar: 'Anzweifeln', saoIguais: 'Gleich', parecem: 'Sehen gleich aus?', ver: 'Auswählen', tocaIguais: 'Tippe auf die Antworten, die gleich sind.', confirmar: 'Bestätigen', corrigir: 'Punkte korrigieren', desfazer: 'Rückgängig', propostaDe: 'Vorschlag von', sim: 'Ja', nao: 'Nein', retirar: 'Vorschlag zurückziehen', cada: 'je', junta: 'zusammengelegt', corrigida: 'korrigiert', escolhida: 'Ausgewählt', escolherEsta: 'Diese wählen', verAnterior: 'Letzte Runde korrigieren', fecharAnterior: 'Korrektur schließen', vale: 'Gilt', naoVale: 'Gilt nicht', recusada: 'abgelehnt', repetida: 'wie beim letzten Mal (halb)', letraErrada: 'falscher Buchstabe',
-      semResposta: '—', aceite: 'Von allen akzeptiert', recusadaTodos: 'Von allen abgelehnt', faltaAcordo: 'Noch nicht einig',
+      semResposta: '—', aVotar: 'Abstimmung: die Mehrheit entscheidet', resultado: 'Ergebnis', aprovada: 'Angenommen', rejeitada: 'Abgelehnt', ficaIgual: 'bleibt wie vorher',
       proxima: 'Nächste Runde', terminar: 'Spiel beenden', confirmarTerminar: 'Spiel beenden?', votosAbertos: 'Es gibt noch offene Abstimmungen.',
       pontos: 'Punkte', fim: 'Spielende', vencedor: 'Gewonnen hat', empate: 'Unentschieden', novoJogo: 'Neues Spiel'
     }

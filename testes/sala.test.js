@@ -33,15 +33,17 @@ for (const lingua of ['pt', 'de']) {
     let t = L.totais(S(m, 'b'));
     assert.deepStrictEqual([t.a, t.b, t.c, t.d], [15, 5, 20, 0]);
 
-    // Votação: só fecha quando todos concordam.
+    // Votação: fecha quando um lado tem mais de metade.
     m.salas.b.acao({ k: 'contestar', rid: r.rid, pid: 'c', cat: c0 }); m.entregar();
-    ['a', 'c', 'd'].forEach((p) => m.salas[p].acao({ k: 'votar', rid: r.rid, pid: 'c', cat: c0, vale: p === 'c' }));
+    m.salas.c.acao({ k: 'votar', rid: r.rid, pid: 'c', cat: c0, vale: true }); // 1 contra 1
     m.passar(1000);
     const chave = L.chaveVoto('c', c0);
     assert.strictEqual(L.rondaAtual(S(m, 'a')).votos[chave].res, null);
     m.salas.a.acao({ k: 'proxima' }); m.entregar();
     assert.strictEqual(S(m, 'a').fase, 'revisao', 'não avança com votos abertos');
-    m.salas.c.acao({ k: 'votar', rid: r.rid, pid: 'c', cat: c0, vale: false }); m.passar(500);
+    m.salas.a.acao({ k: 'votar', rid: r.rid, pid: 'c', cat: c0, vale: false }); m.entregar(); // 1 contra 2, de 4
+    assert.strictEqual(L.rondaAtual(S(m, 'a')).votos[chave].res, null);
+    m.salas.d.acao({ k: 'votar', rid: r.rid, pid: 'c', cat: c0, vale: false }); m.passar(500);
     assert.strictEqual(L.rondaAtual(S(m, 'd')).votos[chave].res, false);
     assert.strictEqual(L.totais(S(m, 'd')).c, 10);
 

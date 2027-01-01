@@ -61,6 +61,8 @@ small { color:var(--fraco); }
 .resposta .votos { font-size:14px; } .resposta .fila { flex-direction:column; margin-top:6px; }
 .resposta .botao.meu { outline:4px solid var(--escuro); } .resposta .contestar, .resposta .claro { background:#e4e4f6; color:var(--escuro); }
 .proposta { background:#ffe98a; color:#2b2300; border-radius:16px; padding:10px; display:flex; flex-direction:column; gap:4px; } .proposta small { color:#6b5800; } .proposta b { font-weight:900; }
+.resultado { border:3px solid var(--linha); border-radius:16px; padding:8px 10px; display:flex; flex-direction:column; gap:2px; font-size:15px; }
+.resposta .veredito { font-size:14px; }
 .sugestao { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; border:3px dashed var(--amarelo); border-radius:16px; padding:8px 10px; } .sugestao span { min-width:0; flex:1 1 140px; }
 .resposta .pontos { flex-direction:row; } .resposta .pontos > .botao { flex:1 1 40px; padding:6px 4px; } .resposta .pontos > .botao:last-child { flex-basis:100%; }
 .resposta .escolher.meu { background:var(--amarelo); }
