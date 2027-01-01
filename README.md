@@ -16,7 +16,7 @@ Depois de mudar qualquer ficheiro da app, correr `node testes/versao.js` (um tes
 ## Testes
 
 ```
-node --test testes/*.test.js   # regras, sala (4 jogadores), computador, sorteio
+node --test testes/*.test.js   # regras, sala, correções (3 e 4 jogadores), computador, sorteio
 node testes/navegador.js       # 4 telemóveis em Chromium, Realtime simulado
 node testes/offline.js         # service worker a sério, sem servidor
 ```

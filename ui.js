@@ -455,16 +455,18 @@
   // Sorteio da letra
   function ecraSorteio(z) {
     var s = sala.s, minha = s.vez === pid, livres = L.letrasLivres(s);
-    secao(z.vez, [s.vez, s.aCorrer, livres.length, s.rondas.length], function () {
+    var travado = L.haVotosAbertos(s);
+    secao(z.vez, [s.vez, s.aCorrer, livres.length, s.rondas.length, travado], function () {
       if (!livres.length) return h('p', { class: 'espera' }, t('semLetras'));
       return [
         h('h2', { class: 'centro' }, minha ? t('tuaVez') : t('vezDe') + ' ' + nomeDe(s, s.vez)),
-        h('button', { type: 'button', id: 'quadrado', class: 'quadrado' + (s.aCorrer ? ' a-correr' : ''), disabled: !minha, onclick: function () {
+        h('button', { type: 'button', id: 'quadrado', class: 'quadrado' + (s.aCorrer ? ' a-correr' : ''), disabled: !minha || travado, onclick: function () {
           sala.acao({ k: sala.s.aCorrer ? 'parar' : 'correr' });
         } }, h('span', { id: 'roleta' }, '?'), minha && h('small', {}, t(s.aCorrer ? 'parar' : 'sortear')))
       ];
     });
     secao(z.placar, [L.totais(s), s.ausentes, s.jog, L.rondaAtual(s) && L.rondaAtual(s).depois], function () { return h('section', { class: 'cartao' }, h('h2', {}, t('pontos')), placar(s)); });
+    ecraAnterior(z, s);
     secao(z.fim, [sala.souMestre()], function () { return sala.souMestre() && botaoTerminar(); });
   }
   function botaoTerminar() {
@@ -542,15 +544,27 @@
     });
   }
 
-  // Respostas lado a lado e votação
-  function cartaoResposta(s, r, c, j, p) {
+  // Respostas lado a lado, votação e correções de pontos
+  var escolha = null, aCorrigir = null, verAnterior = null, propostaVista = null; // só deste telemóvel
+  function propor(r, prop) {
+    escolha = null; aCorrigir = null;
+    sala.acao(Object.assign({ k: 'propor', rid: r.rid }, prop));
+    desenhar();
+  }
+  function marcarEscolha(cat, pids) { escolha = { cat: cat, pids: pids.slice() }; aCorrigir = null; desenhar(); }
+
+  function cartaoResposta(s, r, c, j, p, aberta) {
     var chave = L.chaveVoto(j.id, c.id), v = r.votos[chave];
+    var revisao = s.fase === 'revisao';
+    var aEscolher = escolha && escolha.cat === c.id && !aberta;
+    var escolhida = aEscolher && escolha.pids.indexOf(j.id) !== -1;
     function votar(vale) { sala.acao({ k: 'votar', rid: r.rid, pid: j.id, cat: c.id, vale: vale }); }
     return h('div', { class: 'resposta p' + p.pontos, 'data-voto': chave },
       h('small', {}, nomeJ(j), r.depois[j.id] ? h('em', { class: 'depois' }, ' · ' + t('enviadasDepois')) : null),
       h('b', {}, p.texto || t('semResposta')),
-      h('span', { class: 'pts' }, p.pontos, p.motivo === 'letra' ? ' · ' + t('letraErrada') : p.motivo === 'recusada' ? ' · ' + t('recusada') : p.repetida ? ' · ' + t('repetida') : ''),
-      sala.solo && v && h('div', { class: 'votos' },
+      h('span', { class: 'pts' }, p.pontos, p.motivo === 'letra' ? ' · ' + t('letraErrada') : p.motivo === 'recusada' ? ' · ' + t('recusada') : p.repetida ? ' · ' + t('repetida') : '',
+        p.manual ? ' · ' + t('corrigida') : p.junta ? ' · ' + t('junta') : ''),
+      sala.solo && revisao && v && h('div', { class: 'votos' },
         h('em', {}, t('decide')),
         h('div', { class: 'fila' }, [true, false].map(function (vale) {
           return botao((vale ? '👍 ' + t('vale') : '👎 ' + t('naoVale')), 'pequeno ' + (vale ? 'verde' : 'vermelho') + (v.res === vale ? ' meu' : ''), function () {
@@ -559,32 +573,114 @@
         }))),
       !sala.solo && v && h('div', { class: 'votos' },
         h('em', {}, t(v.res === null ? 'faltaAcordo' : v.res ? 'aceite' : 'recusadaTodos')),
-        L.presentes(s).map(function (q) {
-          var voto = v.votos[q.id];
-          return h('div', {}, q.nome + ': ' + (voto === undefined ? '…' : voto ? '👍 ' + t('vale') : '👎 ' + t('naoVale')));
-        }),
+        listaVotos(s, v, '👍 ' + t('vale'), '👎 ' + t('naoVale')),
         v.res === null && h('div', { class: 'fila' },
           botao('👍 ' + t('vale'), 'pequeno verde' + (v.votos[pid] === true ? ' meu' : ''), function () { votar(true); }, { 'data-vale': 'sim' }),
           botao('👎 ' + t('naoVale'), 'pequeno vermelho' + (v.votos[pid] === false ? ' meu' : ''), function () { votar(false); }, { 'data-vale': 'nao' }))),
-      !sala.solo && p.texto && p.motivo !== 'letra' && (!v || v.res !== null) && botao(t('contestar'), 'pequeno contestar', function () {
+      aEscolher && !p.motivo && botao(escolhida ? '✓ ' + t('escolhida') : t('escolherEsta'), 'pequeno claro escolher' + (escolhida ? ' meu' : ''), function () {
+        escolha.pids = escolhida ? escolha.pids.filter(function (x) { return x !== j.id; }) : escolha.pids.concat(j.id);
+        desenhar();
+      }, { 'aria-pressed': String(!!escolhida) }),
+      !aEscolher && !sala.solo && revisao && p.texto && p.motivo !== 'letra' && (!v || v.res !== null) && botao(t('contestar'), 'pequeno contestar', function () {
         sala.acao({ k: 'contestar', rid: r.rid, pid: j.id, cat: c.id });
-      }));
+      }),
+      !aEscolher && !aberta && p.texto && (aCorrigir === chave
+        ? h('div', { class: 'fila pontos' }, [0, 5, 10].map(function (n) {
+          return botao(String(n), 'pequeno claro', function () { propor(r, { tipo: 'pontos', cat: c.id, pids: [j.id], pontos: n }); }, { 'data-pontos': n, disabled: p.pontos === n });
+        }), botao(t('cancelar'), 'pequeno claro', function () { aCorrigir = null; desenhar(); }))
+        : botao(t('corrigir'), 'pequeno claro corrigir', function () { aCorrigir = chave; escolha = null; desenhar(); })),
+      !aEscolher && !aberta && p.corrigida && botao('↺ ' + t('desfazer'), 'pequeno claro desfazer', function () { propor(r, { tipo: 'desfazer', cat: c.id, alvo: p.corrigida }); }));
+  }
+
+  function listaVotos(s, v, sim, nao) {
+    return L.presentes(s).map(function (q) {
+      var voto = v.votos[q.id];
+      return h('div', {}, q.nome + ': ' + (voto === undefined ? '…' : voto ? sim : nao));
+    });
+  }
+
+  // "Turkia · Turquia" (ou "Eva: Turkia → 0")
+  function textoProposta(s, r, k) {
+    var textos = k.pids.map(function (x) { return String((r.resp[x] || {})[k.cat] || '').trim(); });
+    var quem = k.pids.map(function (x) { return nomeDe(s, x); });
+    var base = k.tipo === 'desfazer' ? (r.corr.filter(function (o) { return o.id === k.alvo; })[0] || k) : k;
+    var corpo = base.tipo === 'pontos'
+      ? t('corrigir') + ' — ' + quem[0] + ': “' + textos[0] + '” → ' + base.pontos
+      : t('saoIguais') + ' — ' + textos.map(function (x, i) { return '“' + x + '” (' + quem[i] + ')'; }).join(' · ') + ' → 5 ' + t('cada');
+    return (k.tipo === 'desfazer' ? t('desfazer') + ': ' : '') + corpo;
+  }
+
+  function caixaProposta(s, r, k) {
+    function votar(vale) { sala.acao({ k: 'votarCorrecao', rid: r.rid, id: k.id, vale: vale }); }
+    return h('div', { class: 'proposta', 'data-proposta': k.id },
+      h('small', {}, t('propostaDe') + ' ' + nomeDe(s, k.por)),
+      h('b', {}, textoProposta(s, r, k)),
+      h('em', {}, t('faltaAcordo')),
+      listaVotos(s, k, '👍 ' + t('sim'), '👎 ' + t('nao')),
+      h('div', { class: 'fila' },
+        botao('👍 ' + t('sim'), 'pequeno verde' + (k.votos[pid] === true ? ' meu' : ''), function () { votar(true); }, { 'data-sim': 'sim' }),
+        botao('👎 ' + t('nao'), 'pequeno vermelho' + (k.votos[pid] === false ? ' meu' : ''), function () { votar(false); }, { 'data-sim': 'nao' })),
+      (k.por === pid || sala.souMestre()) && botao(t('retirar'), 'pequeno', function () { sala.acao({ k: 'cancelarCorrecao', rid: r.rid, id: k.id }); }, { class: 'botao pequeno retirar' }));
+  }
+
+  function cartaoCategoria(s, r, c, pontos) {
+    var aberta = (r.corr || []).filter(function (k) { return k.cat === c.id && k.res === null; })[0];
+    var validas = L.ativos(s).filter(function (j) { return !pontos[j.id][c.id].motivo; });
+    var distintas = validas.some(function (j) { return pontos[j.id][c.id].grupo !== pontos[validas[0].id][c.id].grupo; });
+    var aEscolher = escolha && escolha.cat === c.id && !aberta;
+    return h('section', { class: 'cartao', 'data-categoria': c.id }, h('h3', {}, nomeCat(c)),
+      aberta && caixaProposta(s, r, aberta),
+      !aberta && !aEscolher && L.sugestoes(s, r, c.id).map(function (pids) {
+        return h('div', { class: 'sugestao' },
+          h('span', {}, t('parecem') + ' ' + pids.map(function (x) { return pontos[x][c.id].texto; }).join(' · ')),
+          botao(t('ver'), 'pequeno', function () { marcarEscolha(c.id, pids); }));
+      }),
+      aEscolher && h('p', {}, t('tocaIguais')),
+      h('div', { class: 'grelha2' }, L.ativos(s).map(function (j) { return cartaoResposta(s, r, c, j, pontos[j.id][c.id], aberta); })),
+      aEscolher ? h('div', { class: 'fila' },
+        botao(t('confirmar'), 'principal confirmar', function () { propor(r, { tipo: 'iguais', cat: c.id, pids: escolha.pids }); }, { disabled: escolha.pids.length < 2 }),
+        botao(t('cancelar'), '', function () { escolha = null; desenhar(); }))
+        : !aberta && distintas && botao(t('saoIguais'), 'verde iguais', function () { marcarEscolha(c.id, []); }));
+  }
+
+  function tabelaRonda(zona, s, r) {
+    var pontos = L.pontosRonda(s, r);
+    secao(zona, [r, s.jog, s.ausentes, s.fase, escolha, aCorrigir, sala.souMestre()], function () {
+      return r.cats.map(function (c) { return cartaoCategoria(s, r, c, pontos); });
+    });
+  }
+
+  // Depois dos resultados (sorteio e fim): corrigir a última ronda até sair a letra seguinte.
+  function ecraAnterior(z, s) {
+    var r = L.rondaAtual(s);
+    var abertos = !!r && L.haVotosAbertos(s);
+    var ver = !!r && (abertos || verAnterior === r.rid);
+    secao(z.abrir, [!!r, ver, abertos], function () {
+      if (!r) return null;
+      if (abertos) return h('p', { class: 'aviso meio' }, t('votosAbertos'));
+      return botao(ver ? t('fecharAnterior') : t('verAnterior') + ' (' + r.letra + ')', '', function () { verAnterior = ver ? null : r.rid; escolha = aCorrigir = null; desenhar(); }, { id: 'anterior' });
+    });
+    if (ver) tabelaRonda(z.tabela, s, r);
+    else { z.tabela.textContent = ''; delete z.tabela.dataset.a; }
+    // Uma votação aberta não pode ficar escondida por baixo do quadrado: sobe e mostra-se.
+    var antes = z.vez && (abertos ? z.vez : z.fim);
+    if (antes && z.tabela.nextSibling !== antes) { app.insertBefore(z.abrir, antes); app.insertBefore(z.tabela, antes); }
+    var proposta = abertos && z.tabela.querySelector('.proposta');
+    if (proposta && propostaVista !== proposta.getAttribute('data-proposta')) {
+      propostaVista = proposta.getAttribute('data-proposta');
+      proposta.scrollIntoView({ block: 'center' });
+    }
   }
 
   function ecraRevisao(z) {
-    var s = sala.s, r = L.rondaAtual(s), pontos = L.pontosRonda(s, r);
+    var s = sala.s, r = L.rondaAtual(s);
     secao(z.cabeca, [r.rid], function () { return h('h2', { class: 'centro' }, t('respostas') + ' · ' + t('letra') + ' ' + r.letra); });
-    secao(z.tabela, [r, s.jog, s.ausentes], function () {
-      return r.cats.map(function (c) {
-        return h('section', { class: 'cartao' }, h('h3', {}, nomeCat(c)),
-          h('div', { class: 'grelha2' }, L.ativos(s).map(function (j) { return cartaoResposta(s, r, c, j, pontos[j.id][c.id]); })));
-      });
-    });
+    tabelaRonda(z.tabela, s, r);
     secao(z.placar, [L.totais(s), s.ausentes, s.jog], function () { return h('section', { class: 'cartao' }, h('h2', {}, t('pontos')), placar(s)); });
     var abertos = L.haVotosAbertos(s);
     secao(z.fim, [sala.souMestre(), abertos], function () {
       if (!sala.souMestre()) return null;
-      return [abertos && h('p', { class: 'aviso meio' }, t(sala.solo ? 'porDecidir' : 'votosAbertos')),
+      return [abertos && h('p', { class: 'aviso meio' }, t(sala.solo && !(r.corr || []).some(function (k) { return k.res === null; }) ? 'porDecidir' : 'votosAbertos')),
         botao(t('proxima'), 'principal enorme', function () { sala.acao({ k: 'proxima' }); }, { id: 'proxima', disabled: abertos }),
         botaoTerminar()];
     });
@@ -603,14 +699,15 @@
         sala.solo && tot[pid] > (sala.melhorAntes || 0) && tot[pid] >= sala.recorde() && h('h2', { class: 'centro' }, '⭐ ' + t('novoRecorde')),
         sala.souMestre() && botao(t('novoJogo'), 'principal enorme', function () { sala.acao({ k: 'novo' }); }, { id: 'novo' }));
     });
+    ecraAnterior(z, s);
   }
 
   var ECRAS = {
     lobby: [ecraLobby, ['jogadores', 'config', 'nova', 'tempo', 'comecar']],
-    sorteio: [ecraSorteio, ['vez', 'placar', 'fim']],
+    sorteio: [ecraSorteio, ['vez', 'placar', 'abrir', 'tabela', 'fim']],
     ronda: [ecraRonda, ['cabeca', 'campos', 'pc', 'acoes']],
     revisao: [ecraRevisao, ['cabeca', 'tabela', 'placar', 'fim']],
-    fim: [ecraFim, ['placar']]
+    fim: [ecraFim, ['placar', 'abrir', 'tabela']]
   };
   var z = {};
 

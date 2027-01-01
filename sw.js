@@ -1,7 +1,7 @@
 // Guarda a app no telemóvel para abrir e jogar sem rede.
 // VERSAO vem dos ficheiros (node testes/versao.js): muda um ficheiro, muda a versão,
 // e o telemóvel descarrega tudo de novo quando tiver rede.
-const VERSAO = 'stopc-7348a7fac4';
+const VERSAO = 'stopc-5b34b80663';
 const FICHEIROS = [
   './', 'index.html', 'estilo.css', 'manifest.json', 'icon-192.png', 'icon-512.png',
   'config.js', 'textos.js', 'palavras.js', 'logica.js', 'solo.js', 'papel.js', 'sala.js', 'rede.js', 'ecra.js', 'ui.js',

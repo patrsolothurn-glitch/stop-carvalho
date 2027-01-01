@@ -68,6 +68,7 @@
     var g = this.armazem.get('solo');
     if (!g) return false;
     this.s = g.s; this.fim = g.fim; this.inicio = g.inicio; this.plano = g.plano;
+    this.melhorAntes = g.s.antes;
     this.tick();
     return true;
   };
@@ -104,6 +105,17 @@
       var v = r && r.votos[L.chaveVoto(a.pid, a.cat)];
       if (s.fase !== 'revisao' || !v) return;
       v.res = !!a.vale;
+      s.ord = (s.ord || 0) + 1;
+      v.ord = s.ord;
+      this.mudou();
+      return;
+    }
+    // Correções: contra o computador decido sozinho, o PC concorda sempre.
+    if (a.k === 'propor') {
+      if (!this.aplicar(this.pid, a)) return;
+      var nova = L.rondaAtual(s).corr.slice(-1)[0];
+      if (nova.res === null) this.aplicar(PC, { k: 'votarCorrecao', rid: a.rid, id: nova.id, vale: true });
+      this.registarRecorde();
       this.mudou();
       return;
     }
@@ -113,7 +125,7 @@
     }
     if (!this.aplicar(this.pid, a)) return;
     if (a.k === 'proxima') s.vez = this.pid;
-    if (a.k === 'comecar') { s.vez = this.pid; this.melhorAntes = this.recorde(); }
+    if (a.k === 'comecar') { s.vez = this.pid; s.antes = this.melhorAntes = this.recorde(); }
     if (a.k === 'parar') {
       this.inicio = this.data();
       this.plano = planear(s.lingua, s.cfg, L.rondaAtual(s).letra, this.acaso);
@@ -171,7 +183,9 @@
     var s = this.s;
     if (!s || !s.rondas.length || s.fase === 'ronda' || L.haVotosAbertos(s)) return;
     var total = L.totais(s)[this.pid], todos = this.armazem.get('recorde') || {};
-    if (total > (todos[s.cfg.nivel] || 0)) { todos[s.cfg.nivel] = total; this.armazem.set('recorde', todos); }
+    // Uma correção pode baixar o total: o recorde é o de antes deste jogo ou o total já corrigido.
+    var novo = Math.max(s.antes === undefined ? todos[s.cfg.nivel] || 0 : s.antes, total);
+    if (novo !== (todos[s.cfg.nivel] || 0)) { todos[s.cfg.nivel] = novo; this.armazem.set('recorde', todos); }
   };
 
   var api = { Solo: Solo, planear: planear, palavrasDe: palavrasDe, naLista: naLista, PC: PC };

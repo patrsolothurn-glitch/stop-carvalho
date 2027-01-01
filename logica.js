@@ -58,13 +58,17 @@
     return ativos(s).filter(function (j) { return !j.saiu && s.ausentes.indexOf(j.id) === -1; });
   }
 
-  // Pontos de uma ronda: { pid: { catId: {texto, pontos, motivo} } }
+  // Correções aceites e não desfeitas de uma categoria.
+  function correcoesAtivas(r, cat) {
+    return (r.corr || []).filter(function (c) { return c.cat === cat && c.res === true && !c.desfeita && c.tipo !== 'desfazer'; });
+  }
+
+  // Pontos de uma ronda: { pid: { catId: {texto, pontos, motivo, grupo, corrigida, junta, manual} } }
   function pontosRonda(s, r) {
     var jog = ativos(s);
     var res = {};
     jog.forEach(function (j) { res[j.id] = {}; });
     r.cats.forEach(function (c) {
-      var contagem = Object.create(null);
       var linhas = jog.map(function (j) {
         var texto = String((r.resp[j.id] || {})[c.id] || '').trim();
         var n = normalizar(texto);
@@ -73,19 +77,107 @@
         if (!n) motivo = 'vazia';
         else if (n.charAt(0) !== r.letra.toLowerCase()) motivo = 'letra';
         else if (v && v.res === false) motivo = 'recusada';
-        if (!motivo) contagem[n] = (contagem[n] || 0) + 1;
-        return { pid: j.id, texto: texto, n: n, motivo: motivo };
+        return { pid: j.id, texto: texto, n: n, motivo: motivo, grupo: n, ord: (v && v.res === false && v.ord) || 0 };
       });
+      // "São iguais": junta os grupos das respostas escolhidas.
+      var ativas = correcoesAtivas(r, c.id);
+      ativas.forEach(function (k) {
+        if (k.tipo !== 'iguais') return;
+        var escolhidas = linhas.filter(function (l) { return !l.motivo && k.pids.indexOf(l.pid) !== -1; });
+        if (escolhidas.length < 2) return;
+        var grupos = escolhidas.map(function (l) { return l.grupo; });
+        linhas.forEach(function (l) { if (!l.motivo && grupos.indexOf(l.grupo) !== -1) l.grupo = grupos[0]; });
+        escolhidas.forEach(function (l) { l.corrigida = k.id; l.junta = true; l.ord = Math.max(l.ord, k.ord); });
+      });
+      var contagem = Object.create(null);
+      linhas.forEach(function (l) { if (!l.motivo) contagem[l.grupo] = (contagem[l.grupo] || 0) + 1; });
       linhas.forEach(function (l) {
-        var pontos = l.motivo ? 0 : (contagem[l.n] > 1 ? 5 : 10);
+        var pontos = l.motivo ? 0 : (contagem[l.grupo] > 1 ? 5 : 10);
         // A mesma letra pela segunda vez (ou mais): a mesma resposta que esse jogador já deu
         // nessa categoria vale metade; resposta nova vale normal.
         var igual = !l.motivo && repeteResposta(s, r, l.pid, c.id, l.n);
         if (igual) pontos = pontos / 2;
-        res[l.pid][c.id] = { texto: l.texto, pontos: pontos, motivo: l.motivo, repetida: igual };
+        var cel = { texto: l.texto, pontos: pontos, motivo: l.motivo, repetida: igual, grupo: l.motivo ? null : l.grupo,
+          corrigida: l.corrigida || null, junta: !!l.junta, manual: false };
+        // "Corrigir pontos": vale a decisão mais recente (a lista está pela ordem em que foi aceite).
+        ativas.forEach(function (k) {
+          if (k.tipo !== 'pontos' || k.pids[0] !== l.pid || k.ord < l.ord) return;
+          cel.pontos = k.pontos; cel.corrigida = k.id; cel.manual = true; cel.repetida = false;
+        });
+        res[l.pid][c.id] = cel;
       });
     });
     return res;
+  }
+
+  // Escrita aproximada: k/qu/c, i/y, letras dobradas, h mudo…
+  function comoSoa(n) {
+    return n.replace(/qu|ck|q/g, 'k').replace(/ph/g, 'f').replace(/c(?!h)/g, 'k').replace(/y/g, 'i')
+      .replace(/w/g, 'v').replace(/z/g, 's').replace(/(.)h/g, '$1').replace(/(.)\1+/g, '$1');
+  }
+  function distancia(a, b) { // trocas, faltas, sobras e letras invertidas
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) d[i] = [i];
+    for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) {
+      for (j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+    return d[a.length][b.length];
+  }
+  function parecem(a, b) {
+    var x = comoSoa(a), y = comoSoa(b), menor = Math.min(x.length, y.length);
+    return distancia(x, y) <= (menor >= 8 ? 2 : menor >= 5 ? 1 : 0);
+  }
+  function mesmas(a, b) { return a.length === b.length && a.every(function (x) { return b.indexOf(x) !== -1; }); }
+
+  // Só sugere (nunca junta): listas de pids cujas respostas parecem a mesma.
+  function sugestoes(s, r, cat) {
+    var p = pontosRonda(s, r);
+    var blocos = [];
+    ativos(s).forEach(function (j) {
+      var cel = p[j.id][cat];
+      if (!cel || cel.motivo) return;
+      var perto = blocos.filter(function (b) { return b.some(function (o) { return o.grupo === cel.grupo || parecem(o.n, normalizar(cel.texto)); }); });
+      var novoBloco = [{ pid: j.id, grupo: cel.grupo, n: normalizar(cel.texto) }];
+      perto.forEach(function (b) { novoBloco = b.concat(novoBloco); blocos.splice(blocos.indexOf(b), 1); });
+      blocos.push(novoBloco);
+    });
+    return blocos.filter(function (b) { return b.some(function (o) { return o.grupo !== b[0].grupo; }); })
+      .map(function (b) { return b.map(function (o) { return o.pid; }); })
+      .filter(function (pids) { // já recusada: não insistir
+        return !(r.corr || []).some(function (k) { return k.tipo === 'iguais' && k.cat === cat && k.res === false && mesmas(k.pids, pids); });
+      });
+  }
+
+  function propor(s, r, de, a) {
+    r.corr = r.corr || [];
+    if (r.cats.every(function (c) { return c.id !== a.cat; })) return false;
+    // Uma proposta de cada vez por categoria.
+    if (r.corr.some(function (k) { return k.cat === a.cat && k.res === null; })) return false;
+    var p = pontosRonda(s, r);
+    function celula(pid) { return p[pid] && p[pid][a.cat]; }
+    var nova = { tipo: a.tipo, cat: a.cat, por: de, votos: {}, res: null };
+    if (a.tipo === 'iguais') {
+      var pids = (Array.isArray(a.pids) ? a.pids : []).filter(function (x, i, l) { return l.indexOf(x) === i && celula(x) && !celula(x).motivo; });
+      if (pids.length < 2 || pids.every(function (x) { return celula(x).grupo === celula(pids[0]).grupo; })) return false;
+      nova.pids = pids;
+    } else if (a.tipo === 'pontos') {
+      var pid = (a.pids || [])[0];
+      if (!celula(pid) || !celula(pid).texto || [0, 5, 10].indexOf(a.pontos) === -1 || celula(pid).pontos === a.pontos) return false;
+      nova.pids = [pid]; nova.pontos = a.pontos;
+    } else if (a.tipo === 'desfazer') {
+      var alvo = correcoesAtivas(r, a.cat).filter(function (k) { return k.id === a.alvo; })[0];
+      if (!alvo) return false;
+      nova.alvo = alvo.id; nova.pids = alvo.pids.slice();
+    } else return false;
+    s.ord = (s.ord || 0) + 1;
+    nova.id = 'c' + s.ord;
+    nova.votos[de] = true;
+    r.corr.push(nova);
+    return true;
   }
 
   // O jogador já deu esta resposta (normalizada) nesta categoria numa ronda anterior com a mesma letra?
@@ -163,6 +255,11 @@
         var partes = k.split('|');
         if (partes[0] === velho) { r.votos[chaveVoto(novo, partes[1])] = v; delete r.votos[k]; }
       });
+      (r.corr || []).forEach(function (k) {
+        chave(k.votos);
+        if (k.por === velho) k.por = novo;
+        k.pids = k.pids.map(function (x) { return x === velho ? novo : x; });
+      });
     });
   }
 
@@ -235,11 +332,11 @@
         s.aCorrer = false;
         return true;
       case 'correr':
-        if (s.fase !== 'sorteio' || de !== s.vez || s.aCorrer || !letrasLivres(s).length) return false;
+        if (s.fase !== 'sorteio' || de !== s.vez || s.aCorrer || !letrasLivres(s).length || haVotosAbertos(s)) return false;
         s.aCorrer = true;
         return true;
       case 'parar':
-        if (s.fase !== 'sorteio' || de !== s.vez || !s.aCorrer) return false;
+        if (s.fase !== 'sorteio' || de !== s.vez || !s.aCorrer || haVotosAbertos(s)) return false;
         var livres = letrasLivres(s);
         var letra = livres[Math.floor(ctx.acaso() * livres.length)];
         var rid = 'r' + Math.floor(ctx.acaso() * 1e12).toString(36);
@@ -291,6 +388,24 @@
         v.votos[de] = !!a.vale;
         resolverVotos(s);
         return true;
+      case 'propor': // correções: na última ronda, até sair a letra seguinte
+        if (!podeCorrigir(s) || !r || a.rid !== r.rid || !propor(s, r, de, a)) return false;
+        s.aCorrer = false;
+        resolverVotos(s);
+        return true;
+      case 'votarCorrecao':
+      case 'cancelarCorrecao':
+        if (!podeCorrigir(s) || !r || a.rid !== r.rid) return false;
+        var corr = (r.corr || []).filter(function (k) { return k.id === a.id && k.res === null; })[0];
+        if (!corr) return false;
+        if (a.k === 'cancelarCorrecao') {
+          if (de !== corr.por && !manda) return false;
+          r.corr.splice(r.corr.indexOf(corr), 1);
+        } else {
+          corr.votos[de] = !!a.vale;
+          resolverVotos(s);
+        }
+        return true;
       case 'proxima':
         if (!manda || s.fase !== 'revisao' || haVotosAbertos(s)) return false;
         s.vez = proximaVez(s, s.vez);
@@ -310,8 +425,12 @@
 
   function haVotosAbertos(s) {
     var r = rondaAtual(s);
-    return !!r && Object.keys(r.votos).some(function (k) { return r.votos[k].res === null; });
+    if (!r || s.fase === 'ronda') return false;
+    return Object.keys(r.votos).some(function (k) { return r.votos[k].res === null; }) ||
+      (r.corr || []).some(function (k) { return k.res === null; });
   }
+
+  function podeCorrigir(s) { return s.fase === 'revisao' || s.fase === 'sorteio' || s.fase === 'fim'; }
 
   // Fecha uma votação só quando todos os presentes votaram igual.
   function resolverVotos(s) {
@@ -319,12 +438,19 @@
     var p = presentes(s);
     var mudou = false;
     if (!r || !p.length) return false;
-    Object.keys(r.votos).forEach(function (k) {
-      var v = r.votos[k];
-      if (v.res !== null) return;
+    function fechar(v) {
+      if (v.res !== null) return false;
       var primeiro = v.votos[p[0].id];
-      if (primeiro === undefined) return;
-      if (p.every(function (j) { return v.votos[j.id] === primeiro; })) { v.res = primeiro; mudou = true; }
+      if (primeiro === undefined || !p.every(function (j) { return v.votos[j.id] === primeiro; })) return false;
+      v.res = primeiro; mudou = true;
+      s.ord = (s.ord || 0) + 1;
+      v.ord = s.ord;
+      return true;
+    }
+    Object.keys(r.votos).forEach(function (k) { fechar(r.votos[k]); });
+    (r.corr || []).forEach(function (k) {
+      if (!fechar(k) || k.tipo !== 'desfazer' || !k.res) return;
+      r.corr.forEach(function (o) { if (o.id === k.alvo) o.desfeita = true; });
     });
     return mudou;
   }
@@ -333,6 +459,7 @@
   function avancar(s, ctx) {
     var mudou = false;
     var p = presentes(s);
+    if (podeCorrigir(s) && resolverVotos(s)) mudou = true; // ex.: quem faltava votar saiu
     if (s.fase === 'sorteio') {
       if (p.length && !p.some(function (j) { return j.id === s.vez; })) {
         s.vez = proximaVez(s, s.vez); s.aCorrer = false; mudou = true;
@@ -344,8 +471,6 @@
       }
     } else if (s.fase === 'recolha') {
       if (!emFalta(s).length) { s.fase = 'revisao'; mudou = true; }
-    } else if (s.fase === 'revisao') {
-      if (resolverVotos(s)) mudou = true;
     }
     return mudou;
   }
@@ -355,7 +480,7 @@
     letrasDoNivel: letrasDoNivel, configDoNivel: configDoNivel, normalizar: normalizar,
     chaveVoto: chaveVoto, ativos: ativos, presentes: presentes, pontosRonda: pontosRonda,
     totais: totais, letrasLivres: letrasLivres, proximaVez: proximaVez, novoEstado: novoEstado,
-    rondaAtual: rondaAtual, emFalta: emFalta, aplicar: aplicar, avancar: avancar, haVotosAbertos: haVotosAbertos
+    rondaAtual: rondaAtual, emFalta: emFalta, aplicar: aplicar, avancar: avancar, haVotosAbertos: haVotosAbertos, sugestoes: sugestoes
   };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Logica = api;
 })(this);

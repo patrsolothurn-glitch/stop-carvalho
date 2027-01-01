@@ -264,6 +264,101 @@ async function criadorCai(ps) {
   assert.deepStrictEqual(await Promise.all([a, c, d].map((p) => p.locator('#mando').count())), [0, 1, 0]);
 }
 
+// Correções nos ecrãs: 3 ou 4 telemóveis, PT ou DE.
+async function correcoes(browser, url, n, lingua) {
+  const ps = [];
+  for (let i = 0; i < n; i++) ps.push(await telemovel(browser));
+  const [a, b] = ps;
+  await a.goto(url);
+  await a.click(`text=${lingua === 'de' ? 'Deutsch' : 'Português'}`);
+  await a.fill('#nome', 'Ana');
+  await a.click('#criar');
+  const codigo = await a.locator('#numero-sala').innerText();
+  for (let i = 1; i < n; i++) {
+    await ps[i].goto(url + '?sala=' + codigo);
+    await ps[i].fill('#nome', ['Ana', 'Rui', 'Eva', 'Tom'][i]);
+    await ps[i].click('#entrar');
+    await ps[i].locator('#numero-sala').waitFor();
+  }
+  await a.locator('.jogador').nth(n - 1).waitFor();
+  await a.click('#modo-off');
+  await a.click('#comecar');
+  await a.click('#quadrado');
+  await a.locator('#quadrado.a-correr').waitFor();
+  await a.click('#quadrado');
+  for (const p of ps) await p.locator('#letra').waitFor();
+  const letra = await a.locator('#letra').innerText();
+  const cat = await a.locator('input[data-cat]').first().getAttribute('data-cat');
+  const escritos = ['urkia', 'urcis', 'urquia', 'zzzzz'].map((x) => letra + x);
+  for (let i = 0; i < n; i++) {
+    await ps[i].locator(`input[data-cat="${cat}"]`).fill(escritos[i]);
+    await ps[i].click('#acabei');
+  }
+  const sec = (p) => p.locator(`[data-categoria="${cat}"]`);
+  const pontos = (p) => sec(p).locator('.resposta .pts').evaluateAll((els) => els.map((e) => parseFloat(e.textContent)));
+  const espera = async (esperado) => {
+    for (const p of ps) {
+      await p.waitForFunction(([c, e]) => [...document.querySelectorAll(`[data-categoria="${c}"] .resposta .pts`)].map((x) => parseFloat(x.textContent)).join() === e,
+        [cat, esperado.slice(0, n).join()]);
+    }
+  };
+  const totalDaAna = (p) => p.locator('.placar li', { hasText: 'Ana' }).locator('b').innerText();
+  const todosSim = async () => { for (const p of ps) { const s = sec(p).locator('[data-sim="sim"]'); if (p !== b) await s.click(); } };
+  await espera([10, 10, 10, 10]);
+
+  // A app sugere, mas não junta.
+  await sec(b).locator('.sugestao').waitFor();
+  await a.waitForTimeout(600);
+  assert.deepStrictEqual(await pontos(a), [10, 10, 10, 10].slice(0, n));
+  await nadaCortado(a, 'sugestão');
+  await sec(b).locator('.iguais').click();
+  assert.strictEqual(await sec(b).locator('.confirmar').isDisabled(), true);
+  for (let i = 0; i < 3; i++) await sec(b).locator('.escolher').nth(i).click();
+  await nadaCortado(b, 'a escolher');
+  await foto(b, `corr-${lingua}-${n}-1-escolher`);
+  await sec(b).locator('.confirmar').click();
+  for (const p of ps) await sec(p).locator('.proposta').waitFor();
+  assert.deepStrictEqual(await pontos(a), [10, 10, 10, 10].slice(0, n));
+  await a.locator('#proxima[disabled]').waitFor();
+  await nadaCortado(a, 'proposta');
+  await foto(a, `corr-${lingua}-${n}-2-proposta`);
+  await todosSim();
+  await espera([5, 5, 5, 10]);
+  for (const p of ps) assert.strictEqual(await totalDaAna(p), '5');
+  await foto(a, `corr-${lingua}-${n}-3-juntas`);
+
+  await sec(b).locator('.desfazer').first().click();
+  await todosSim();
+  await espera([10, 10, 10, 10]);
+
+  // Corrigir pontos, já depois de "Próxima ronda".
+  await a.click('#proxima');
+  for (const p of ps) await p.locator('#quadrado').waitFor();
+  await b.click('#anterior');
+  await sec(b).locator('.corrigir').first().click();
+  await nadaCortado(b, 'a corrigir');
+  await sec(b).locator('[data-pontos="0"]').click();
+  for (const p of ps) await sec(p).locator('.proposta').waitFor(); // abre sozinho em todos
+  await b.locator('#quadrado[disabled]').waitFor(); // é a vez do Rui, mas há votação aberta
+  await nadaCortado(a, 'proposta no sorteio');
+  for (const p of ps) {
+    assert.ok(await sec(p).locator('[data-sim="sim"]').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }), 'votação à vista');
+  }
+  await foto(a, `corr-${lingua}-${n}-4-sorteio`);
+  await todosSim();
+  for (const p of ps) await p.waitForFunction(() => [...document.querySelectorAll('.placar li')].some((l) => /Ana/.test(l.textContent) && l.querySelector('b').textContent === '0'));
+  // Sai a letra: acabaram as correções.
+  await b.locator('#quadrado:not([disabled])').click();
+  await b.locator('#quadrado.a-correr').waitFor();
+  await b.click('#quadrado');
+  for (const p of ps) await p.locator('#letra').waitFor();
+  assert.strictEqual(await a.locator('.corrigir').count(), 0);
+
+  const tudo = await texto(a);
+  assert.ok(!(lingua === 'de' ? /São iguais|Corrigir/ : /Gleich|korrigieren/).test(tudo));
+  return ps;
+}
+
 (async () => {
   await new Promise((r) => servidor.listen(0, r));
   const url = `http://localhost:${servidor.address().port}/`;
@@ -278,6 +373,13 @@ async function criadorCai(ps) {
     const ps = await semRedeNaRonda(browser, url);
     console.log('✓ sem rede a meio da ronda');
     for (const p of ps) { topicos.delete(p); semRede.delete(p); await p.context().close(); }
+    for (const n of [3, 4]) {
+      for (const lingua of ['pt', 'de']) {
+        const p = await correcoes(browser, url, n, lingua);
+        console.log(`✓ correções de pontos: ${n} jogadores, ${lingua}`);
+        for (const x of p) { topicos.delete(x); semRede.delete(x); await x.context().close(); }
+      }
+    }
     assert.deepStrictEqual(errosPagina, []);
     console.log('✓ criador sem rede: um só a mandar; nenhum erro nas páginas');
   } finally {
