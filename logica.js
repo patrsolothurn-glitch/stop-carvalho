@@ -78,10 +78,25 @@
       });
       linhas.forEach(function (l) {
         var pontos = l.motivo ? 0 : (contagem[l.n] > 1 ? 5 : 10);
-        res[l.pid][c.id] = { texto: l.texto, pontos: pontos, motivo: l.motivo };
+        // A mesma letra pela segunda vez (ou mais): a mesma resposta que esse jogador já deu
+        // nessa categoria vale metade; resposta nova vale normal.
+        var igual = !l.motivo && repeteResposta(s, r, l.pid, c.id, l.n);
+        if (igual) pontos = pontos / 2;
+        res[l.pid][c.id] = { texto: l.texto, pontos: pontos, motivo: l.motivo, repetida: igual };
       });
     });
     return res;
+  }
+
+  // O jogador já deu esta resposta (normalizada) nesta categoria numa ronda anterior com a mesma letra?
+  function repeteResposta(s, r, pid, cat, n) {
+    var i = s.rondas.indexOf(r);
+    for (var k = 0; k < i; k++) {
+      var a = s.rondas[k];
+      if (a.letra !== r.letra) continue;
+      if (normalizar(String((a.resp[pid] || {})[cat] || '')) === n) return true;
+    }
+    return false;
   }
 
   function totais(s) {
@@ -98,8 +113,16 @@
     return t;
   }
 
+  // Saem todas as letras antes de alguma repetir; depois começa outra volta.
+  // Nunca a mesma letra duas rondas seguidas (se houver outra).
   function letrasLivres(s) {
-    return s.cfg.letras.filter(function (l) { return s.usadas.indexOf(l) === -1; });
+    var n = {};
+    s.usadas.forEach(function (l) { n[l] = (n[l] || 0) + 1; });
+    var min = Math.min.apply(null, s.cfg.letras.map(function (l) { return n[l] || 0; }));
+    var livres = s.cfg.letras.filter(function (l) { return (n[l] || 0) === min; });
+    var ultima = s.usadas[s.usadas.length - 1];
+    if (livres.length > 1 && livres.indexOf(ultima) !== -1) livres = livres.filter(function (l) { return l !== ultima; });
+    return livres;
   }
 
   function proximaVez(s, atual) {

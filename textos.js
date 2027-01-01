@@ -22,7 +22,7 @@
       vezDe: 'É a vez de', tuaVez: 'É a tua vez!', sortear: 'Toca para sortear', parar: 'Toca para parar', semLetras: 'Já saíram todas as letras.',
       ronda: 'Ronda', letra: 'Letra', stop: 'STOP!', carregouStop: 'carregou STOP!', acabei: 'Acabei', continuar: 'Continuar a escrever',
       prontos: 'Já acabaram', recolher: 'A juntar as respostas…',
-      respostas: 'Respostas', contestar: 'Contestar', vale: 'Vale', naoVale: 'Não vale', recusada: 'recusada', letraErrada: 'letra errada',
+      respostas: 'Respostas', contestar: 'Contestar', vale: 'Vale', naoVale: 'Não vale', recusada: 'recusada', repetida: 'igual à outra vez (metade)', letraErrada: 'letra errada',
       semResposta: '—', aceite: 'Aceite por todos', recusadaTodos: 'Recusada por todos', faltaAcordo: 'Ainda sem acordo',
       proxima: 'Próxima ronda', terminar: 'Terminar jogo', confirmarTerminar: 'Terminar o jogo?', votosAbertos: 'Há votações por fechar.',
       pontos: 'Pontos', fim: 'Fim do jogo', vencedor: 'Ganhou', empate: 'Empate', novoJogo: 'Novo jogo'
@@ -48,7 +48,7 @@
       vezDe: 'An der Reihe:', tuaVez: 'Du bist dran!', sortear: 'Tippe zum Losen', parar: 'Tippe zum Stoppen', semLetras: 'Alle Buchstaben sind gespielt.',
       ronda: 'Runde', letra: 'Buchstabe', stop: 'STOP!', carregouStop: 'hat STOP gedrückt!', acabei: 'Fertig', continuar: 'Weiterschreiben',
       prontos: 'Schon fertig', recolher: 'Antworten werden gesammelt…',
-      respostas: 'Antworten', contestar: 'Anzweifeln', vale: 'Gilt', naoVale: 'Gilt nicht', recusada: 'abgelehnt', letraErrada: 'falscher Buchstabe',
+      respostas: 'Antworten', contestar: 'Anzweifeln', vale: 'Gilt', naoVale: 'Gilt nicht', recusada: 'abgelehnt', repetida: 'wie beim letzten Mal (halb)', letraErrada: 'falscher Buchstabe',
       semResposta: '—', aceite: 'Von allen akzeptiert', recusadaTodos: 'Von allen abgelehnt', faltaAcordo: 'Noch nicht einig',
       proxima: 'Nächste Runde', terminar: 'Spiel beenden', confirmarTerminar: 'Spiel beenden?', votosAbertos: 'Es gibt noch offene Abstimmungen.',
       pontos: 'Punkte', fim: 'Spielende', vencedor: 'Gewonnen hat', empate: 'Unentschieden', novoJogo: 'Neues Spiel'
