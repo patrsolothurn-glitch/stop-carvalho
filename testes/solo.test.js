@@ -101,6 +101,17 @@ test('STOP: o computador carrega STOP e dá 10 segundos; bloqueado, não ganha t
   assert.strictEqual(m2.solo.s.fase, 'revisao');
 });
 
+test('com tempo: Acabei fecha a ronda antes do fim e o computador só conta o que já tinha escrito', () => {
+  const m = novo('pt', { modo: 'min', minutos: 3 });
+  const r = m.ronda();
+  m.passar(1000);
+  assert.strictEqual(m.solo.s.fase, 'ronda');
+  m.solo.acao({ k: 'pronto', rid: r.rid, sim: true });
+  m.passar(500);
+  assert.strictEqual(m.solo.s.fase, 'revisao');
+  assert.ok(m.t - 1e12 < 60000, 'não esperou pelo fim do tempo');
+});
+
 test('retoma o jogo depois de fechar a app', () => {
   const m = novo('pt', { modo: 'off' });
   const r = m.ronda();

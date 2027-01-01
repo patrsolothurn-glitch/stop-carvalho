@@ -142,14 +142,14 @@
       this.fim = ctx.fim;
     }
     var acabou = (this.fim !== null && agora >= this.fim) ||
-      (s.cfg.modo === 'off' && s.ronda.prontos.indexOf(this.pid) !== -1);
+      ((s.cfg.modo === 'off' || s.cfg.modo === 'min') && s.ronda.prontos.indexOf(this.pid) !== -1);
     if (acabou) { this.fecharRonda(); mudou = true; }
     if (mudou) this.mudou();
   };
 
   P.fecharRonda = function () {
     var s = this.s, r = L.rondaAtual(s);
-    var ate = s.cfg.modo === 'off' ? Infinity : this.fim - this.inicio;
+    var ate = s.cfg.modo === 'off' ? Infinity : Math.min(this.fim - this.inicio, this.data() - this.inicio); // Acabei antes do tempo: o computador só conta o que já tinha escrito
     var pc = {}, minhas = {}, guardadas = this.minhas(r.rid), plano = this.plano.resp;
     r.cats.forEach(function (c) {
       pc[c.id] = plano[c.id] && plano[c.id].em <= ate ? plano[c.id].p : '';

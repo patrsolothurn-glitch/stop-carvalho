@@ -520,7 +520,7 @@
         return [s.ronda.stopPor && h('p', { class: 'aviso mau grande' }, nomeDe(s, s.ronda.stopPor) + ' ' + t('carregouStop')),
           botao(t('stop'), 'vermelho enorme', function () { sala.acao({ k: 'stop', rid: rid }); }, { id: 'stop', disabled: !!s.ronda.stopPor || desligado })];
       }
-      if (s.cfg.modo === 'off') {
+      if (s.cfg.modo === 'off' || s.cfg.modo === 'min') {
         return [botao(pronto ? t('continuar') : t('acabei'), 'principal enorme', function () { sala.acao({ k: 'pronto', rid: rid, sim: !pronto }); }, { id: 'acabei', disabled: desligado }),
           !sala.solo && s.ronda.prontos.length ? h('p', { class: 'centro' }, t('prontos') + ': ' + s.ronda.prontos.map(function (x) { return nomeDe(s, x); }).join(', ')) : null];
       }

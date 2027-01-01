@@ -234,7 +234,7 @@
         ctx.fim = ctx.agora + STOP_MS;
         return true;
       case 'pronto':
-        if (s.fase !== 'ronda' || s.cfg.modo !== 'off' || a.rid !== s.ronda.rid) return false;
+        if (s.fase !== 'ronda' || (s.cfg.modo !== 'off' && s.cfg.modo !== 'min') || a.rid !== s.ronda.rid) return false;
         var tem = s.ronda.prontos.indexOf(de) !== -1;
         if (tem === !!a.sim) return false;
         if (a.sim) s.ronda.prontos.push(de);
@@ -316,7 +316,7 @@
       }
     } else if (s.fase === 'ronda') {
       if (ctx.fim !== null && ctx.agora >= ctx.fim) { fecharRonda(s, ctx); mudou = true; }
-      else if (s.cfg.modo === 'off' && p.length && p.every(function (j) { return s.ronda.prontos.indexOf(j.id) !== -1; })) {
+      else if ((s.cfg.modo === 'off' || s.cfg.modo === 'min') && p.length && p.every(function (j) { return s.ronda.prontos.indexOf(j.id) !== -1; })) {
         fecharRonda(s, ctx); mudou = true;
       }
     } else if (s.fase === 'recolha') {
