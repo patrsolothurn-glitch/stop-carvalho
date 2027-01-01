@@ -130,3 +130,23 @@ test('sw.js: versão em dia e todos os ficheiros da página guardados', () => {
   const locais = [...html.matchAll(/(?:src|href)="([^"h][^"]*)"/g)].map((x) => x[1]);
   assert.deepStrictEqual(locais.filter((f) => !lista.includes(f)), []);
 });
+
+test('correções contra o computador: aplicam logo e o recorde acompanha', () => {
+  const dados = new Map();
+  const armazem = { get: (k) => (dados.has(k) ? JSON.parse(dados.get(k)) : null), set: (k, v) => dados.set(k, JSON.stringify(v)), del: (k) => dados.delete(k) };
+  let t = 1000;
+  const s = new Solo({ pid: 'eu', nome: 'Eu', armazem, data: () => t, acaso: () => 0.5, aoMudar: () => {} });
+  s.criar('pt');
+  s.acao({ k: 'comecar' }); s.acao({ k: 'correr' }); s.acao({ k: 'parar' });
+  const r = s.s.rondas[0], cat = r.cats[0].id;
+  s.escrever(r.rid, cat, r.letra + 'zzqx');
+  t += 10 * 60000; s.tick();
+  assert.strictEqual(s.s.fase, 'revisao');
+  s.acao({ k: 'decidir', pid: 'eu', cat, vale: true });
+  s.acao({ k: 'proxima' });
+  const antes = s.recorde();
+  assert.ok(antes >= 10);
+  s.acao({ k: 'propor', rid: r.rid, tipo: 'pontos', cat, pids: ['eu'], pontos: 0 });
+  assert.strictEqual(s.recorde(), antes - 10);
+  assert.ok(!require('../logica.js').haVotosAbertos(s.s));
+});

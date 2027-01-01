@@ -59,7 +59,12 @@ small { color:var(--fraco); }
 .resposta small { color:#555; } .resposta b { font-size:21px; font-weight:900; } .resposta .pts { font-weight:900; }
 .resposta.p10 { border-top-color:var(--verde); } .resposta.p5 { border-top-color:var(--amarelo); } .resposta.p0 { border-top-color:var(--vermelho); }
 .resposta .votos { font-size:14px; } .resposta .fila { flex-direction:column; margin-top:6px; }
-.resposta .botao.meu { outline:4px solid var(--escuro); } .resposta .contestar { background:#e4e4f6; color:var(--escuro); }
+.resposta .botao.meu { outline:4px solid var(--escuro); } .resposta .contestar, .resposta .claro { background:#e4e4f6; color:var(--escuro); }
+.proposta { background:#ffe98a; color:#2b2300; border-radius:16px; padding:10px; display:flex; flex-direction:column; gap:4px; } .proposta small { color:#6b5800; } .proposta b { font-weight:900; }
+.sugestao { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; border:3px dashed var(--amarelo); border-radius:16px; padding:8px 10px; } .sugestao span { min-width:0; flex:1 1 140px; }
+.resposta .pontos { flex-direction:row; } .resposta .pontos > .botao { flex:1 1 40px; padding:6px 4px; } .resposta .pontos > .botao:last-child { flex-basis:100%; }
+.resposta .escolher.meu { background:var(--amarelo); }
+.resposta .botao { font-size:14px; }
 .depois { font-style:normal; font-weight:900; color:#b35c00; } .placar .depois { color:var(--amarelo); }
 .placar { list-style-position:inside; } .placar li { padding:6px 0; border-bottom:1px solid var(--linha); font-size:21px; } .placar li b { float:right; color:var(--amarelo); font:400 24px var(--titulo); }
 #acabei, #stop { position:sticky; bottom:10px; z-index:2; box-shadow:0 0 0 10px var(--fundo); }
